@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -260,59 +261,41 @@
         }
 
         // Chat Orchestration
-    async function sendMessage() {
-    const input = document.getElementById('userInput');
-    const btn = document.querySelector('.send-btn') || document.querySelector('.input-area button');
-    const chat = document.getElementById('chat-window');
-    const text = input.value.trim();
-    
-    if(!text) return;
+        async function sendMessage() {
+            const input = document.getElementById('userInput');
+            const btn = document.querySelector('.send-btn');
+            const chat = document.getElementById('chat-window');
+            const text = input.value.trim();
+            
+            if(!text) return;
 
-    if (btn) {
-        btn.disabled = true;
-        btn.innerText = "Thinking...";
-    }
-    chat.innerHTML += `<div class="msg user-msg">${text}</div>`;
-    input.value = '';
-    chat.scrollTop = chat.scrollHeight;
+            // Apply loading state to UI
+            btn.disabled = true;
+            btn.innerText = "Thinking...";
+            chat.innerHTML += `<div class="msg user-msg">${text}</div>`;
+            input.value = '';
+            chat.scrollTop = chat.scrollHeight;
 
-    try {
-        const res = await fetch(`${API_URL}/api/chat`, {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({ question: text })
-        });
-        
-        // Read response body regardless of status
-        const rawText = await res.text();
-        let data;
-        try {
-            data = JSON.parse(rawText);
-        } catch (parseErr) {
-            chat.innerHTML += `<div class="msg ai-msg"><strong>Server returned non-JSON (Status ${res.status}):</strong><br><pre style="white-space: pre-wrap; font-size: 0.75rem;">${rawText}</pre></div>`;
-            return;
+            try {
+                const res = await fetch(`${API_URL}/api/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: text })
+                });
+                
+                if (!res.ok) throw new Error("API Limit");
+                
+                const data = await res.json();
+                chat.innerHTML += `<div class="msg ai-msg"><strong>Pookie:</strong> ${data.answer}</div>`;
+            } catch (e) {
+                chat.innerHTML += `<div class="msg ai-msg">Network glitch. Stay slay anyway. 🎀</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Send";
+                chat.scrollTop = chat.scrollHeight;
+            }
         }
 
-        if (data.answer) {
-            chat.innerHTML += `<div class="msg ai-msg">${data.answer}</div>`;
-        } else {
-            chat.innerHTML += `<div class="msg ai-msg"><strong>Unexpected Response:</strong> ${rawText}</div>`;
-        }
-
-    } catch (e) {
-        // Displays browser-level fetch/network/CORS failure details
-        chat.innerHTML += `<div class="msg ai-msg"><strong>Browser Network Failure:</strong> ${e.name} - ${e.message}</div>`;
-    } finally {
-        if (btn) {
-            btn.disabled = false;
-            btn.innerText = "Send";
-        }
-        chat.scrollTop = chat.scrollHeight;
-    }
-}
         // Keyboard Support
         document.getElementById("passkey").addEventListener("keyup", (e) => { if (e.key === "Enter") login(); });
         document.getElementById("userInput").addEventListener("keyup", (e) => { if (e.key === "Enter") sendMessage(); });
