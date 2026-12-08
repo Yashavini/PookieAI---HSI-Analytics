@@ -96,20 +96,35 @@ def get_spectral_graph():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-@app.route("/api/chat", methods=["POST"])
-def chat():
-    try:
-        user_input = request.json.get('question', '')
-        headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
+import traceback
 
-        # Updated Tone: Academic Elite meets GenZ (Bruh version)
+@app.route("/api/chat", methods=["POST", "OPTIONS"])
+def chat():
+    if request.method == "OPTIONS":
+        return jsonify({"status": "ok"}), 200
+
+    try:
+        # Check 1: Key presence
+        if not GROQ_API_KEY:
+            return jsonify({
+                "answer": "DEBUG ERROR: GROQ_API_KEY environment variable is None or empty on Render."
+            }), 200
+
+        user_input = request.json.get('question', '')
+        
+        headers = {
+            "Authorization": f"Bearer {GROQ_API_KEY.strip()}",
+            "Content-Type": "application/json"
+        }
+
+        meta = analyze_hsi_metadata()
+
         system_instructions = (
-            f"You are Professor Pookie, the smartest PhD mentor for Indian Pines. "
-            f"Dataset context: {HSI_META.get('bands')} bands of data. "
-            "Tone: Academic Elite meets GenZ. Be technical but use words like 'bruh', 'slay', 'WTH', and 'Ig'. "
-            "Keep it short, sweet, and intellectually stimulating. "
-            "Address them as 'Diva' or 'Boss Bruh'. No yap, just technical vibes."
-            "Be casual and Genz friendly Teacher vibes only"
+            f"You are Professor Pookie, PhD mentor for Indian Pines. "
+            f"Dataset Status: {meta.get('bands', 'N/A')} bands of pure data. "
+            "Tone: Academic Elite meets GenZ. You are highly technical but use words like 'slay', 'main character energy', and 'diva'. "
+            "Keep responses very short and sweet, and intellectually stimulating. "
+            "Call them 'Boss Babe' or 'Scholar Diva'. No yap, just facts and vibes."
         )
 
         payload = {
@@ -118,18 +133,32 @@ def chat():
                 {"role": "system", "content": system_instructions},
                 {"role": "user", "content": user_input}
             ],
-            "temperature": 0.3,
-            "max_tokens": 120
+            "temperature": 0.5
         }
 
-        response = requests.post(GROQ_URL, headers=headers, json=payload, timeout=15)
+        # Check 2: Groq API call execution
+        response = requests.post(GROQ_URL, headers=headers, json=payload, timeout=25)
+        
+        # If Groq returns any error (400, 401, 404, etc.), print its exact response
         if response.status_code == 200:
             answer = response.json()['choices'][0]['message']['content']
-            return jsonify({"answer": answer, "metadata": HSI_META})
-        return jsonify({"answer": "Bruh, the API is acting up. WTH? Check the key."}), 500
-    except Exception as e:
-        return jsonify({"answer": f"Ig there's a glitch: {str(e)}"}), 500
+            return jsonify({"answer": answer, "metadata": meta}), 200
+        else:
+            return jsonify({
+                "answer": f"DEBUG - Groq HTTP {response.status_code} Error: {response.text}"
+            }), 200
 
+    except requests.exceptions.Timeout:
+        return jsonify({
+            "answer": "DEBUG ERROR: Request to Groq timed out after 25 seconds."
+        }), 200
+    except Exception as e:
+        # Capture the exact line and traceback of any Python crash
+        error_details = traceback.format_exc()
+        return jsonify({
+            "answer": f"DEBUG BACKEND CRASH:\n{str(e)}\n\nTraceback:\n{error_details}"
+        }), 200
+        
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=port)
