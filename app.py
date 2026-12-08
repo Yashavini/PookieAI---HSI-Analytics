@@ -19,7 +19,7 @@ CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-LUXURY_MODEL = "llama-3.3-70b-versatile"
+LUXURY_MODEL = "openai/gpt-oss-120b"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CORRECTED_PATH = os.path.join(BASE_DIR, "Indian_pines_corrected.mat")
